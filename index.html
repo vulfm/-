@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>旅途手札｜跨國智慧順路與旅行手帳</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ================= 平板專屬頂部列（768px ~ 1023px 顯示，含側邊欄收合按鈕） ================= -->
+  <header class="tablet-topbar">
+    <button type="button" id="tablet-menu-toggle" class="menu-toggle-btn" aria-label="開啟或收合導覽側邊欄" aria-expanded="false">
+      ☰ 目錄
+    </button>
+    <span class="tablet-brand-title">📖 旅途手札</span>
+    <span class="tablet-stamp">JOURNAL</span>
+  </header>
+
+  <!-- 平板側邊欄背景遮罩 -->
+  <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+  <!-- ================= 導覽列（手機底部固定 / 平板可收合抽屜 / 電腦左側固定） ================= -->
+  <nav id="sidebar-nav" class="sidebar-nav" aria-label="主要導覽">
+    <div class="nav-top-wrap">
+      <div class="sidebar-tablet-close-row">
+        <span class="stamp-badge">PASSPORT &amp; JOURNAL</span>
+        <button type="button" id="tablet-menu-close" class="menu-close-btn" aria-label="收合側邊欄">✕ 收合</button>
+      </div>
+
+      <div class="brand-header">
+        <span class="stamp-badge desktop-only-badge">PASSPORT &amp; JOURNAL</span>
+        <h1 class="brand-title">旅途手札</h1>
+        <p class="brand-subtitle">跨國自由行順路與回憶手冊</p>
+      </div>
+
+      <ul class="nav-list">
+        <li><a href="#sec-book" class="nav-link active">📖 每日手札</a></li>
+        <li><a href="#sec-reserved" class="nav-link">⏰ 必去預約</a></li>
+        <li><a href="#sec-map" class="nav-link">📌 地圖明信片</a></li>
+        <li><a href="#sec-budget" class="nav-link">🪙 旅費估算</a></li>
+        <li><a href="#sec-memo" class="nav-link">✒️ 分類備忘</a></li>
+      </ul>
+    </div>
+
+    <div class="nav-footer-deco">
+      <p>✈ 跨國航班 • 預約鎖定 • 地圖虛線</p>
+      <small>ARCHIVE EDITION • 2026</small>
+    </div>
+  </nav>
+
+  <!-- ================= 主內容區 ================= -->
+  <main class="main-container">
+
+    <!-- 復古手帳封面橫幅 -->
+    <header class="journal-cover">
+      <div class="washi-tape"></div>
+      <span class="postmark">AIRMAIL • 跨國慢旅紀錄</span>
+      <h2>從家門出發的一頁一日旅行手札，<br>串聯預約場次、地圖虛線與實拍明信片</h2>
+      <p>自動帶入地圖營業時間（無標註則視為 24 小時營業），自動搜尋地標實景圖，並支援鎖定表演/餐廳預約時段。</p>
+    </header>
+
+    <!-- ================= 區塊 1：出發地設定、新增景點與冊子翻頁 ================= -->
+    <section id="sec-book" class="journal-section">
+      <div class="section-header">
+        <h2>📖 每日行程手札冊</h2>
+        <span class="tag-pill">翻頁式單日檢視 • 手動微調與順路計算</span>
+      </div>
+
+      <!-- 從家裡出發設定列 -->
+      <div class="paper-sheet home-origin-bar">
+        <div class="origin-info">
+          <strong>🏠 旅程出發地（計算首日交通起點）：</strong>
+          <span id="home-origin-display">台南市中西區（家裡出發）</span>
+        </div>
+        <div class="origin-controls autocomplete-wrapper">
+          <input type="text" id="home-origin-input" autocomplete="off" placeholder="修改出發地（例：台南火車站、桃園國際機場、台北）...">
+          <ul id="home-suggestions" class="suggestions-dropdown hidden"></ul>
+          <button type="button" id="save-home-btn" class="btn btn-secondary">更新出發地</button>
+        </div>
+      </div>
+
+      <div class="planner-grid">
+        <!-- 左側：地標搜尋與行程輸入表單 -->
+        <div class="paper-sheet form-sheet">
+          <div class="washi-tape tape-left"></div>
+          <h3>＋ 搜尋地標並貼入行程</h3>
+          <form id="itinerary-form" novalidate>
+            
+            <div class="form-row">
+              <div class="form-group">
+                <label for="trip-day">歸屬頁面（天數）*</label>
+                <select id="trip-day" required></select>
+              </div>
+              <div class="form-group">
+                <label for="transport-mode">前往此站交通方式 *</label>
+                <select id="transport-mode" required>
+                  <option value="transit">🚇 大眾運輸（捷運/鐵路/公車）</option>
+                  <option value="flight">✈️ 飛機（跨國/國內航班）</option>
+                  <option value="walk">🚶 步行漫遊</option>
+                  <option value="taxi">🚕 計程車 / 機場接送 / 自駕</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 景點名稱與真實地圖自動搜尋 -->
+            <div class="form-group autocomplete-wrapper">
+              <label for="spot-name">景點或場館名稱（輸入搜尋真實地圖）*</label>
+              <input type="text" id="spot-name" autocomplete="off" placeholder="例：淺草寺、東京鐵塔、奇美博物館、環球影城..." required>
+              <ul id="landmark-suggestions" class="suggestions-dropdown hidden"></ul>
+              <small id="landmark-status" class="helper-text">💡 選取地圖地標自動帶入營業時間與地標照片（找不到圖則用統一預設底圖）</small>
+            </div>
+
+            <!-- 隱藏欄位 -->
+            <input type="hidden" id="spot-lat" value="22.9975">
+            <input type="hidden" id="spot-lng" value="120.2025">
+            <input type="hidden" id="auto-open-time" value="00:00">
+            <input type="hidden" id="auto-close-time" value="23:59">
+            <input type="hidden" id="spot-full-query" value="">
+
+            <!-- 預約 / 固定時間設定區 -->
+            <div class="reservation-box">
+              <label class="checkbox-label">
+                <input type="checkbox" id="is-reserved">
+                <span>🔒 這是「有預約 / 固定時間」必去行程（如看表演、預約餐廳）</span>
+              </label>
+              <div id="reserved-time-wrapper" class="reserved-time-row hidden">
+                <label for="reserved-time">指定準時抵達時間 *</label>
+                <input type="time" id="reserved-time" value="14:00">
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="ticket-cost">成人門票 (TWD，可微調)*</label>
+                <input type="number" id="ticket-cost" min="0" step="10" value="0" required>
+              </div>
+              <div class="form-group">
+                <label for="transit-cost">交通 / 機票費 (TWD，自動估算可微調)*</label>
+                <input type="number" id="transit-cost" min="0" step="10" value="0" required>
+              </div>
+            </div>
+
+            <!-- 本機實拍照片檔案上傳 -->
+            <div class="form-group">
+              <label for="spot-photo-file">上傳自己的現場實拍照（選填，優先顯示你的照片）</label>
+              <input type="file" id="spot-photo-file" accept="image/*">
+              <div id="photo-preview-box" class="photo-preview-box hidden">
+                <img id="photo-preview-img" src="" alt="照片預覽">
+                <button type="button" id="clear-photo-btn" class="btn-sm">移除重選</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="spot-note">手札備註 / 場次代號 / 必看重點</label>
+              <input type="text" id="spot-note" placeholder="例：14:00 水舞表演、預約代號 #A829">
+            </div>
+
+            <p id="form-error" class="error-msg" aria-live="polite"></p>
+
+            <div class="btn-group">
+              <button type="submit" id="submit-btn" class="btn btn-primary">貼入本頁手札</button>
+              <button type="button" id="cancel-edit-btn" class="btn btn-secondary hidden">取消修改</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- 右側：冊子翻頁式每日行程頁 -->
+        <div class="notebook-book">
+          <div class="book-tabs-bar">
+            <div id="day-tabs-container" class="day-tabs"></div>
+            <button type="button" id="add-day-btn" class="btn-add-page" title="新增一天頁面">＋ 新頁</button>
+          </div>
+
+          <div class="book-page" id="book-page-view">
+            <div class="page-binding-holes" aria-hidden="true">
+              <span></span><span></span><span></span><span></span>
+            </div>
+
+            <div class="page-header">
+              <div>
+                <span class="page-date-label">TRAVEL JOURNAL PAGE</span>
+                <h3 id="page-title">Day 1 行程手札</h3>
+              </div>
+              <button type="button" id="optimize-btn" class="btn btn-accent">
+                🧭 智慧順路（優先配合預約時間）
+              </button>
+            </div>
+
+            <p id="route-hint" class="route-hint">
+              可隨時用「⬆️ / ⬇️」手動調整順序；點擊「智慧順路」會優先配合預約場次時間與地圖距離重排。
+            </p>
+
+            <ul id="itinerary-list" class="itinerary-timeline"></ul>
+
+            <div class="book-pagination">
+              <button type="button" id="prev-page-btn" class="btn-page">◀ 翻上一頁</button>
+              <span id="page-indicator" class="page-indicator">第 1 頁 / 共 3 頁</span>
+              <button type="button" id="next-page-btn" class="btn-page">翻下一頁 ▶</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 區塊 2：獨立「有預約 / 固定時間」必去行程看板 ================= -->
+    <section id="sec-reserved" class="journal-section">
+      <div class="section-header">
+        <h2>⏰ 有預約 / 固定時間必去行程清單</h2>
+        <span class="tag-pill">一眼掌握絕對不能遲到的場次與預約</span>
+      </div>
+
+      <div class="paper-sheet reserved-board">
+        <p class="small-desc" style="margin-bottom: 0.85rem;">
+          以下為全旅程中標記「🔒 預約 / 固定時間」的重點行程，按天數與指定時間依序排列：
+        </p>
+        <div id="reserved-list-container" class="reserved-grid"></div>
+      </div>
+    </section>
+
+    <!-- ================= 區塊 3：互動地圖圖釘（虛線串聯）與明信片牆 ================= -->
+    <section id="sec-map" class="journal-section">
+      <div class="section-header">
+        <h2>📌 景點地圖圖釘（虛線動線）與明信片牆</h2>
+        <span class="tag-pill">點擊圖釘檢視明信片 • 自動抓圖或統一預設底圖</span>
+      </div>
+
+      <div class="paper-sheet map-board-sheet">
+        <div class="map-toolbar">
+          <p class="small-desc">地圖上「🏠 家的起點」與各景點圖釘之間已用<strong>復古虛線</strong>串聯動線，點擊圖釘可開啟明信片。</p>
+          <button type="button" id="fit-map-btn" class="btn btn-secondary">🔍 顯示全部地標與虛線</button>
+        </div>
+
+        <div id="vintage-leaflet-map" class="leaflet-container-box"></div>
+
+        <h3 class="sub-heading">📮 旅程明信片收藏（有實景圖顯示實景圖，找不到圖則顯示統一預設底圖）</h3>
+        <div id="postcard-gallery" class="postcard-gallery"></div>
+      </div>
+    </section>
+
+    <!-- ================= 區塊 4：旅費估算 ================= -->
+    <section id="sec-budget" class="journal-section">
+      <div class="section-header">
+        <h2>🪙 旅費估算（門票與交通/機票明細）</h2>
+        <span class="tag-pill">自動加總所有頁面花費</span>
+      </div>
+
+      <div class="paper-sheet">
+        <div class="budget-controls">
+          <label for="total-budget-input">設定總預算上限 (TWD)：</label>
+          <input type="number" id="total-budget-input" value="35000" min="0" step="1000">
+        </div>
+
+        <div class="budget-stats">
+          <div class="stat-box">
+            <span class="stat-label">總預算上限</span>
+            <strong id="display-budget" class="stat-value">NT$ 35,000</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">門票總計</span>
+            <strong id="display-tickets" class="stat-value">NT$ 0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">交通與機票總計</span>
+            <strong id="display-transit" class="stat-value">NT$ 0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">剩餘可用預算</span>
+            <strong id="display-remaining" class="stat-value">NT$ 35,000</strong>
+          </div>
+        </div>
+
+        <div class="progress-wrapper">
+          <div id="budget-progress-bar" class="progress-bar"></div>
+        </div>
+        <p id="budget-status-text" class="budget-status"></p>
+      </div>
+    </section>
+
+    <!-- ================= 區塊 5：分類式隨行旅遊備忘錄 ================= -->
+    <section id="sec-memo" class="journal-section">
+      <div class="section-header">
+        <h2>✒️ 分類式隨行備忘錄</h2>
+        <span class="tag-pill">行李清單 • 伴手禮 • 每日專屬待辦</span>
+      </div>
+
+      <div class="paper-sheet">
+        <div class="washi-tape tape-right"></div>
+
+        <div class="memo-category-tabs" role="tablist">
+          <button type="button" class="memo-cat-tab active" data-cat="luggage">🧳 行前與行李清單</button>
+          <button type="button" class="memo-cat-tab" data-cat="souvenir">🎁 必買伴手禮清單</button>
+          <button type="button" class="memo-cat-tab" data-cat="daily">📅 每日專屬待辦（<span id="memo-active-day-badge">Day 1</span>）</button>
+        </div>
+
+        <p id="memo-category-desc" class="helper-text" style="margin-bottom:0.6rem;">
+          🧳 記錄護照、簽證、機票憑證、網卡、充電器與衣物等行前必帶物品。
+        </p>
+
+        <div class="memo-input-row">
+          <input type="text" id="memo-input" placeholder="新增項目到此分類...">
+          <button type="button" id="add-memo-btn" class="btn btn-primary">寫入清單</button>
+        </div>
+        <p id="memo-error" class="error-msg"></p>
+
+        <ul id="memo-list" class="memo-checklist"></ul>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="script.js"></script>
+</body>
+</html>
